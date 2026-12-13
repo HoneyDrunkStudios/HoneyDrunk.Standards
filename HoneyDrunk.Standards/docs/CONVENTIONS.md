@@ -512,6 +512,25 @@ Use the owning repository's tests to exercise these boundaries:
 
 These are review and behavioral-test conventions. The Standards analyzers do not prove approval scope, freshness or distributed consumption semantics.
 
+### Durable workflow recovery
+
+For work that must resume after a process interruption, trace selection and recovery through every separately committed boundary. A saved result, an exhausted attempt count or a missing application row does not by itself prove that the workflow has settled. Keep unfinished work eligible for reconciliation under the owning contract, including an interruption during the last permitted attempt. Reconciliation may finish bookkeeping or recover an existing result; it does not grant another external attempt or bypass cancellation, revocation or a terminal refusal. Follow the engine's supported recovery operation for intermediate failure or cancellation states instead of assuming that every non-completed state can be resumed.
+
+Preserve the durable evidence that determines whether a request is an ordinary attempt or a separately authorized retry. Replacing a display/status marker must not erase that evidence and restore an ordinary retry budget. When admitting a retry using state observed from another authority, persist the facts needed to enforce its allowance with the accepted request, using the owner's concurrency checks. Preserve existing transaction and state ownership; this does not require a new shared state machine or distributed transaction.
+
+Use focused interruption cases in the owning repository's tests, with a valid completion case as well:
+
+| Interruption or transition | Required observation |
+| --- | --- |
+| The last allowed attempt starts, then the process stops | Recovery can reconcile or settle the attempt; it cannot silently grant a fresh attempt budget |
+| An application result is stored before workflow completion is recorded | Recovery reuses the result and completes the owed bookkeeping without repeating the external effect |
+| The engine records an intermediate failure/cancellation state | Its supported recovery path reaches the contract's settled state without dispatching refused work |
+| The engine ends before the application row used by normal retry selection exists | The owner has an explicit recovery or operator-repair path; unrelated work is not indefinitely starved by silent reselection |
+| A pending retry crosses a disconnection or status-marker replacement | Its original allowance and failure evidence survive; reconnection does not turn it into ordinary work |
+| Work completes normally, then selection runs again | Settled work stays settled and no duplicate effect or extra attempt is issued |
+
+Inject interruptions at the relevant persistence and side-effect boundaries; check durable state and observable effects on the next run. Use the existing provider/concurrency test lanes where their semantics matter. These are review and behavioral-test conventions, not analyzer enforcement: syntax cannot determine workflow completion, retry authority or whether an external effect already happened.
+
 ### Tests and documentation
 
 Use the repository's current tests and lockfiles. The shared .NET test package supplies xUnit, NSubstitute and AwesomeAssertions; do not introduce Moq or FluentAssertions from old examples. Preserve repository-specific naming and supported framework constraints. Test changed behavior, failure paths and meaningful contracts, without mirroring implementation or fabricating coverage thresholds. Existing required CI, coverage and security gates remain in force.
@@ -588,7 +607,7 @@ Before proposing consolidation, name the existing helper, contract or owning nod
 
 Trace null/empty/invalid inputs, precision/time semantics, cancellation, async work, partial failure and recovery. Check authentication/authorization and tenant predicates across queries, caches, background work and provider callbacks; protect secrets and personal data in errors, logs and artifacts. For agent features, treat prompts, retrieved content and model output as untrusted data; preserve tool/approval scope, context isolation and human override. Apply the [approval-bound operations](#approval-bound-operations) checks at asynchronous authorization and dispatch boundaries.
 
-Inspect transactions, immutable history, concurrency tokens/leases, idempotency and duplicate/out-of-order delivery. A retry must be bounded and safe for the side effect; a non-transient denial or budget stop must not be retried into success. Check migration/backfill/rollback compatibility with the actual schema owner and preserve audit attribution and correlation across boundaries.
+Inspect transactions, immutable history, concurrency tokens/leases, idempotency and duplicate/out-of-order delivery. A retry must be bounded and safe for the side effect; a non-transient denial or budget stop must not be retried into success. Apply the [durable workflow recovery](#durable-workflow-recovery) checks when work spans separately committed boundaries. Check migration/backfill/rollback compatibility with the actual schema owner and preserve audit attribution and correlation across boundaries.
 
 ### Performance and operations
 

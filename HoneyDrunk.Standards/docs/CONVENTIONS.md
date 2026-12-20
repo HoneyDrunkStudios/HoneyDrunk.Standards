@@ -485,6 +485,23 @@ These are review and behavioral-test conventions, not analyzer enforcement. A me
 
 Use asynchronous I/O and propagate cancellation. Avoid `.Result`, `.Wait()` and `async void` except framework event handlers. Use injected `TimeProvider` at host-facing boundaries when time affects behavior; capture operation time once and pass it into pure rules. Keep provider SDKs inside their owning adapters. Verify real shared-node contracts and implementation rather than inferring availability from a name or catalog.
 
+#### Operation deadlines
+
+When a timeout covers a whole operation, start the clock before the first prerequisite. Charge queueing, checks, retries and individual items to the same budget. Use elapsed time from the injected clock for duration limits. Keep the captured business timestamp for rules that need a consistent date.
+
+Recompute the remaining time after a wait and before starting each item, even when cached results let the loop skip a cancellable read. If the remainder is exhausted or below the minimum needed to start, stop admitting work. For calls that must finish within the budget, use the shorter of the call's own limit and the time left after any required cleanup reserve. Honor the owner's atomicity and cleanup rules for work already in progress.
+
+Passing a cancellation token requests cooperation. If the caller must return by a deadline, also bound how long it waits for dependencies that may ignore cancellation. A timed-out wait can leave work running. Keep resources valid until that work finishes, observe its outcome and account for possible side effects before retrying.
+
+Use a controlled clock and a delayed dependency in the owning tests. Check both the outcome and which calls started. These are behavioral checks. An analyzer cannot infer which calls share a deadline.
+
+| Scenario | Expected behavior |
+| --- | --- |
+| A prerequisite uses 20 seconds of a 60-second budget with 5 seconds reserved for cleanup | The next call gets at most 35 seconds, even if its own timeout is longer |
+| An atomic write finishes after the admission deadline | The write settles under its existing contract and the next item stays pending |
+| A prerequisite ignores cancellation until after the caller times out | The caller stops waiting on time and the late result cannot start the next step |
+| Prerequisites finish with enough time for a normal call | The call proceeds with its own shorter limit and can complete normally |
+
 ### Approval-bound operations
 
 Bind an approval to the exact actor, tenant/resource scope, action and arguments that will be used. Validate and snapshot those values before awaiting a gate, then use that same snapshot for the approval identity, the gate request and the authorized operation. An `IReadOnlyList<T>` backed by an exposed array is still mutable through a cast; a read-only wrapper around a caller-owned collection still changes when its owner edits it. Copy the collection and protect its contents from mutation, including mutable elements that affect authorization.

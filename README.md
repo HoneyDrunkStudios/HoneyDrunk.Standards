@@ -121,7 +121,7 @@ Test projects should reference both packages:
 - `IsTestProject=true`
 - xUnit `2.9.3`
 - `xunit.runner.visualstudio` `4.0.1`
-- `Microsoft.NET.Test.Sdk` `18.12.0`
+- `Microsoft.NET.Test.Sdk` `18.13.0`
 - `NSubstitute` `6.2.0`
 - `AwesomeAssertions` `9.6.0`
 - `coverlet.collector` `10.1.0`

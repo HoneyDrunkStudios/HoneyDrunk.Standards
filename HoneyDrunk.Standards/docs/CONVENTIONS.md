@@ -459,6 +459,21 @@ Map every entity explicitly in its own Fluent configuration class: table, key, c
 
 Every application-owned SQL table and column needs accurate metadata describing meaning and relevant ownership/time semantics. Indexes need a demonstrated query or constraint. Keep schema, EF mappings and schema tests aligned. Where a SQL project/DACPAC owns schema, do not introduce EF migrations as a second owner. Preserve separately owned shared Audit and Outbox schema.
 
+### Unsaved edits during asynchronous work
+
+For an editor that stays interactive during a save, track which user, record and draft revision the request represents. Only clear or mark that draft clean when the result confirms the submitted edit and the current draft still matches it. Two records can have the same version. If the user switches records, keep the result associated with the original record.
+
+Check what happens when a refresh replaces an editor with a loading or error view. Keep unsent input recoverable for the same authorized user and record across a transient failure. Recheck permissions and the current record before enabling a retry. Respect sign-out, explicit discard and storage restrictions. This does not require writing drafts to persistent storage.
+
+In the owning UI tests, control the order of responses and check both the displayed value and the submitted payload.
+
+| Sequence | Expected result |
+| --- | --- |
+| Submit A, type B, then receive success for A | B remains editable and unsaved. The request contained A only. |
+| Submit A and receive success with no intervening change | The editor can clear A or show it as saved according to its contract. |
+| A refresh fails during editing, then the same record loads again | The user can recover the unsent edit without submitting it automatically. |
+| Switch to another record with the same version before the response arrives | The old response cannot clear the new draft or authorize an action on the new record. |
+
 ### Bounded queries and incomplete evidence
 
 Define which records a result represents before limiting it. For a list of a workload's newest approvals, apply the workload predicate before ordering and taking the page; filtering an already limited global page can hide every relevant approval. Match searches against the full supported search fields before shortening returned text. Keep authorization predicates at their trusted boundary even when a provider also filters.

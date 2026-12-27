@@ -596,6 +596,21 @@ Use a real changed execution path and expected workload to identify N+1 queries,
 
 Apply [bounded queries and incomplete evidence](#bounded-queries-and-incomplete-evidence) when a result is limited, paginated, filtered or aggregated from retained history. Check both source work and the truth of the consumer's completeness claim.
 
+#### Reporting integration outcomes
+
+For each status counter or trace, name the event it records and check where that event is observable. Queueing a request, handing it to an SDK, receiving a response and accepting a usable result are separate events. A normal return can mean the adapter skipped the request or kept it for a later retry.
+
+Trace both immediate calls and background flushes. Count a failed attempt once in the metric that owns it, even when several layers observe the failure. Keep attempts separate from final delivery outcomes. When a response fails validation, preserve any measured usage and report the rejection with a bounded reason code. Keep payloads and credentials out of diagnostics.
+
+Exercise these cases in the owning adapter or service tests.
+
+| Scenario | Evidence to check |
+| --- | --- |
+| An empty input is skipped before calling the SDK | The handoff count and last handoff time stay unchanged. |
+| A background flush fails before any request is sent and requeues the batch | The failed attempt is visible without inventing an HTTP response or declaring permanent loss. |
+| The SDK accepts a queued item but delivery is still pending | Record the handoff once and leave delivery unconfirmed. |
+| A provider returns a billable response that the application rejects | Usage remains visible and the operation records the validation failure. |
+
 ### Evidence and reporting
 
 Ask for tests that would catch the changed behavior's realistic failure, authorization, compatibility or concurrency risk. Prefer observable contract/integration behavior over tests that mirror implementation, tautological assertions or mocks that bypass the affected boundary. Use repository-specific frameworks and meaningful test tiers; do not invent coverage thresholds or demand runtime tests for prose edits. State what mocks, browser checks or smoke runs cannot establish.
